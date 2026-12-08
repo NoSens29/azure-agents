@@ -1,0 +1,7 @@
+services:
+  agente:
+    build: .
+    image: mi-agente
+    env_file: .env
+    stdin_open: true   # equivalente a -i
+    tty: true          # equivalente a -t
