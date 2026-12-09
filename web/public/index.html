@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Azure AI Foundry chat</title>
+  <style>
+    :root {
+      --bg: #f5f6f8; --panel: #fff; --text: #1d2330; --muted: #6b7385;
+      --border: #dde1e8; --accent: #0f6cbd; --user: #0f6cbd; --user-text: #fff;
+      --bot: #eef1f5; --error: #b42318;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14171c; --panel: #1c2027; --text: #e6e9ef; --muted: #9aa3b2;
+        --border: #2c323c; --accent: #4ea1ff; --user: #2f6fb3; --bot: #262b34; --error: #ff8a80;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column;
+    }
+    header {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 16px; margin: 0 12px 0 0; }
+    header .target { display: flex; gap: 6px; align-items: center; flex: 1; min-width: 260px; }
+    select, input, textarea, button {
+      font: inherit; color: inherit; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+    }
+    #name { flex: 1; min-width: 120px; }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: .5; cursor: default; }
+    #status { color: var(--muted); font-size: 13px; padding: 6px 16px 0; max-width: 860px; width: 100%; margin: 0 auto; }
+    main { flex: 1; overflow-y: auto; }
+    #log { max-width: 860px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+    .msg.user { align-self: flex-end; background: var(--user); color: var(--user-text); border-bottom-right-radius: 4px; }
+    .msg.bot { align-self: flex-start; background: var(--bot); border-bottom-left-radius: 4px; }
+    .msg.error { align-self: stretch; color: var(--error); background: transparent; border: 1px solid var(--error); }
+    .msg.typing { color: var(--muted); font-style: italic; }
+    .empty { color: var(--muted); text-align: center; margin-top: 15vh; }
+    form#composer {
+      display: flex; gap: 8px; padding: 12px 16px; background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+    form#composer .inner { display: flex; gap: 8px; max-width: 860px; margin: 0 auto; width: 100%; }
+    textarea { flex: 1; resize: none; min-height: 42px; max-height: 200px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Azure AI Foundry</h1>
+    <div class="target">
+      <select id="kind" aria-label="Type">
+        <option value="agent">Agent</option>
+        <option value="model">Model</option>
+      </select>
+      <input id="name" placeholder="test-model" aria-label="Agent or deployment name">
+      <button id="connect" type="button">Connect</button>
+    </div>
+    <button id="reset" type="button" title="Start a new conversation with the same target">New chat</button>
+  </header>
+  <div id="status">Connecting…</div>
+  <main id="scroller">
+    <div id="log"></div>
+  </main>
+  <form id="composer">
+    <div class="inner">
+      <textarea id="input" rows="1" placeholder="Type your message… (Enter sends, Shift+Enter new line)" disabled></textarea>
+      <button id="send" class="primary" type="submit" disabled>Send</button>
+    </div>
+  </form>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const log = $("log"), input = $("input"), send = $("send"), statusEl = $("status");
+    let chat = null;     // { id, kind, name }
+    let busy = false;
+
+    function setStatus(text) { statusEl.textContent = text; }
+
+    function setBusy(value) {
+      busy = value;
+      send.disabled = value || !chat;
+      input.disabled = !chat;
+      $("connect").disabled = value;
+      $("reset").disabled = value || !chat;
+    }
+
+    function addMessage(role, text) {
+      log.querySelector(".empty")?.remove();
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;   // textContent: never render the reply as HTML
+      log.appendChild(div);
+      $("scroller").scrollTop = $("scroller").scrollHeight;
+      return div;
+    }
+
+    async function api(method, url, body) {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (res.status === 204) return null;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function connect(kind, name) {
+      if (!name) { $("name").focus(); return; }
+      setBusy(true);
+      setStatus(`Connecting to ${kind} "${name}"…`);
+      try {
+        if (chat) api("DELETE", `/api/chats/${chat.id}`).catch(() => {});
+        chat = null;
+        chat = await api("POST", "/api/chats", { kind, name });
+        log.innerHTML = "";
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = `New conversation with ${kind} "${name}". Type something to start.`;
+        log.appendChild(empty);
+        setStatus(`Talking to ${kind} "${name}"`);
+        localStorage.setItem("target", JSON.stringify({ kind, name }));
+      } catch (err) {
+        setStatus("Not connected");
+        addMessage("error", `Could not connect: ${err.message}`);
+      } finally {
+        setBusy(false);
+        input.focus();
+      }
+    }
+
+    async function sendMessage() {
+      const text = input.value.trim();
+      if (!text || busy || !chat) return;
+      input.value = "";
+      autosize();
+      addMessage("user", text);
+      const typing = addMessage("bot typing", "Thinking…");
+      setBusy(true);
+      try {
+        const { reply } = await api("POST", `/api/chats/${chat.id}/messages`, { text });
+        typing.remove();
+        addMessage("bot", reply || "(empty reply)");
+      } catch (err) {
+        typing.remove();
+        addMessage("error", err.message);
+      } finally {
+        setBusy(false);
+        input.focus();
+      }
+    }
+
+    function autosize() {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 200) + "px";
+    }
+
+    $("composer").addEventListener("submit", (e) => { e.preventDefault(); sendMessage(); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); }
+    });
+    input.addEventListener("input", autosize);
+    $("connect").addEventListener("click", () => connect($("kind").value, $("name").value.trim()));
+    $("name").addEventListener("keydown", (e) => { if (e.key === "Enter") $("connect").click(); });
+    $("reset").addEventListener("click", () => chat && connect(chat.kind, chat.name));
+
+    (async () => {
+      let target = null;
+      try { target = JSON.parse(localStorage.getItem("target")); } catch {}
+      if (!target) {
+        try { target = await api("GET", "/api/config"); } catch {}
+      }
+      target = target || { kind: "agent", name: "test-model" };
+      $("kind").value = target.kind;
+      $("name").value = target.name;
+      connect(target.kind, target.name);
+    })();
+  </script>
+</body>
+</html>

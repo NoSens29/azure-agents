@@ -5,3 +5,12 @@ services:
     env_file: .env
     stdin_open: true   # same as -i
     tty: true          # same as -t
+
+  # Web chat (Node): docker compose up --build web  ->  http://localhost:3000
+  web:
+    build: ./web
+    image: my-agent-web
+    env_file: .env
+    ports:
+      - "127.0.0.1:3000:3000"   # only reachable from this machine; see web/README.md to share it
+    restart: unless-stopped
