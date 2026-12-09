@@ -1,6 +1,6 @@
 # Azure Agents in Docker
 
-A terminal chat for your Azure AI Foundry **agents** (for example `test-model`) and **deployed models** (for example `gpt-oss-120b`), running inside a Docker container. One image works for all of them: pick who to talk to at startup or with a command inside the chat.
+A terminal chat (and a [web chat](web/README.md)) for your Azure AI Foundry **agents** (for example `test-model`) and **deployed models** (for example `gpt-oss-120b`), running inside a Docker container. One image works for all of them: pick who to talk to at startup or with a command inside the chat.
 
 ## Agent vs. model
 
@@ -21,6 +21,7 @@ A terminal chat for your Azure AI Foundry **agents** (for example `test-model`) 
 | `docker-compose.yml` | Optional shortcut to build and run with one command. |
 | `.env.example` | Template for the environment variables. Copy it to `.env`. |
 | `.gitignore` / `.dockerignore` | Keep `.env` (your secrets) out of git and out of the image. |
+| `web/` | Web chat in Node (Express). See [web/README.md](web/README.md). |
 
 ## 1. Create a service principal (one time)
 
@@ -109,6 +110,16 @@ docker compose run --rm agente --modelo gpt-oss-120b
 | `salir` | Quit |
 
 Adding another agent or model needs no code changes and no rebuild: just use its name.
+
+## Web chat
+
+Prefer a browser? With the same `.env`:
+
+```bash
+docker compose up --build web
+```
+
+Then open <http://localhost:3000>. Details in [web/README.md](web/README.md).
 
 ## Run without Docker (optional)
 

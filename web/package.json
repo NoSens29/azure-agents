@@ -1,0 +1,20 @@
+{
+  "name": "azure-agent-web-chat",
+  "version": "1.0.0",
+  "description": "Small web chat for Azure AI Foundry agents and deployed models",
+  "type": "module",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@azure/ai-projects": "^2.11.0",
+    "@azure/identity": "^4.14.1",
+    "express": "^5.3.0",
+    "openai": "^7.71.0"
+  }
+}
