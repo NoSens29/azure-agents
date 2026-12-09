@@ -39,8 +39,15 @@ In the Azure Portal:
 
 1. Open your resource **agustin-master7-3287-resource**.
 2. Go to **Access control (IAM)**, then **Add role assignment**.
-3. Choose the **Azure AI User** role.
+3. Choose the **Foundry User** role (formerly called *Azure AI User*). Don't use *Azure AI Developer*: it doesn't include agent permissions.
 4. Under *Members*, find **agustin-agent-app** and save.
+
+Or from the terminal:
+
+```bash
+RESOURCE_ID=$(az resource list --name agustin-master7-3287-resource --query "[0].id" -o tsv)
+az role assignment create --assignee <appId> --role "Foundry User" --scope "$RESOURCE_ID"
+```
 
 The role can take a few minutes to apply.
 
@@ -117,7 +124,7 @@ Here `DefaultAzureCredential` uses your `az login` session, so no `.env` is need
 
 ## Troubleshooting
 
-- **401 / 403 / PermissionDenied**: the service principal is missing the **Azure AI User** role on the resource, or it hasn't applied yet. Wait a few minutes.
+- **401 / 403 / PermissionDenied** (for example `does not have permissions for .../agents/write`): the service principal is missing the **Foundry User** role on the resource, or it hasn't applied yet. Check with `az role assignment list --assignee <appId> --all -o table` and wait a few minutes after assigning it.
 - **DefaultAzureCredential failed to retrieve a token**: `.env` wasn't loaded or has a mistyped value. Check that you passed `--env-file .env`.
 - **EOFError, or the chat exits right away**: you're missing `-it` in `docker run`.
 - **Agent not found**: the agent name must match the one in Foundry exactly.
