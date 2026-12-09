@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-# Logs sin buffer, para ver las respuestas al instante
+# Unbuffered logs, so responses show up immediately
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY agent_chat.py .
 
-# Correr como usuario sin privilegios
+# Run as a non-root user
 RUN useradd --create-home appuser
 USER appuser
 

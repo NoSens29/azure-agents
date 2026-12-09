@@ -1,17 +1,16 @@
 services:
-  # Terminal chat (Python): docker compose run --rm agente
-  agente:
+  agent:
     build: .
-    image: mi-agente
+    image: my-agent
     env_file: .env
-    stdin_open: true   # equivalente a -i
-    tty: true          # equivalente a -t
+    stdin_open: true   # same as -i
+    tty: true          # same as -t
 
   # Web chat (Node): docker compose up --build web  ->  http://localhost:3000
   web:
     build: ./web
-    image: mi-agente-web
+    image: my-agent-web
     env_file: .env
     ports:
-      - "127.0.0.1:3000:3000"   # only reachable from this machine; see README to share it
+      - "127.0.0.1:3000:3000"   # only reachable from this machine; see web/README.md to share it
     restart: unless-stopped

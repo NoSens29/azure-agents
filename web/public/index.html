@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chat con Azure AI Foundry</title>
+  <title>Azure AI Foundry chat</title>
   <style>
     :root {
       --bg: #f5f6f8; --panel: #fff; --text: #1d2330; --muted: #6b7385;
@@ -58,23 +58,23 @@
   <header>
     <h1>Azure AI Foundry</h1>
     <div class="target">
-      <select id="kind" aria-label="Tipo">
-        <option value="agent">Agente</option>
-        <option value="model">Modelo</option>
+      <select id="kind" aria-label="Type">
+        <option value="agent">Agent</option>
+        <option value="model">Model</option>
       </select>
-      <input id="name" placeholder="test-model" aria-label="Nombre del agente o deployment">
-      <button id="connect" type="button">Conectar</button>
+      <input id="name" placeholder="test-model" aria-label="Agent or deployment name">
+      <button id="connect" type="button">Connect</button>
     </div>
-    <button id="reset" type="button" title="Empezar una conversación nueva con el mismo destino">Nuevo chat</button>
+    <button id="reset" type="button" title="Start a new conversation with the same target">New chat</button>
   </header>
-  <div id="status">Conectando…</div>
+  <div id="status">Connecting…</div>
   <main id="scroller">
     <div id="log"></div>
   </main>
   <form id="composer">
     <div class="inner">
-      <textarea id="input" rows="1" placeholder="Escribí tu mensaje… (Enter envía, Shift+Enter nueva línea)" disabled></textarea>
-      <button id="send" class="primary" type="submit" disabled>Enviar</button>
+      <textarea id="input" rows="1" placeholder="Type your message… (Enter sends, Shift+Enter new line)" disabled></textarea>
+      <button id="send" class="primary" type="submit" disabled>Send</button>
     </div>
   </form>
 
@@ -119,7 +119,7 @@
     async function connect(kind, name) {
       if (!name) { $("name").focus(); return; }
       setBusy(true);
-      setStatus(`Conectando con ${kind === "agent" ? "el agente" : "el modelo"} "${name}"…`);
+      setStatus(`Connecting to ${kind} "${name}"…`);
       try {
         if (chat) api("DELETE", `/api/chats/${chat.id}`).catch(() => {});
         chat = null;
@@ -127,13 +127,13 @@
         log.innerHTML = "";
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = `Conversación nueva con ${kind === "agent" ? "el agente" : "el modelo"} "${name}". Escribí algo para empezar.`;
+        empty.textContent = `New conversation with ${kind} "${name}". Type something to start.`;
         log.appendChild(empty);
-        setStatus(`Hablando con ${kind === "agent" ? "el agente" : "el modelo"} "${name}"`);
+        setStatus(`Talking to ${kind} "${name}"`);
         localStorage.setItem("target", JSON.stringify({ kind, name }));
       } catch (err) {
-        setStatus("Sin conexión");
-        addMessage("error", `No pude conectar: ${err.message}`);
+        setStatus("Not connected");
+        addMessage("error", `Could not connect: ${err.message}`);
       } finally {
         setBusy(false);
         input.focus();
@@ -146,12 +146,12 @@
       input.value = "";
       autosize();
       addMessage("user", text);
-      const typing = addMessage("bot typing", "Pensando…");
+      const typing = addMessage("bot typing", "Thinking…");
       setBusy(true);
       try {
         const { reply } = await api("POST", `/api/chats/${chat.id}/messages`, { text });
         typing.remove();
-        addMessage("bot", reply || "(respuesta vacía)");
+        addMessage("bot", reply || "(empty reply)");
       } catch (err) {
         typing.remove();
         addMessage("error", err.message);

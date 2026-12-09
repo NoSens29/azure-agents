@@ -17,14 +17,19 @@ import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity"
 import OpenAI from "openai";
 
 const PORT = Number(process.env.PORT || 3000);
-const PROJECT_ENDPOINT =
-  process.env.AZURE_AI_PROJECT_ENDPOINT ||
-  "https://agustin-master7-3287-resource.services.ai.azure.com/api/projects/agustin-master7-3287";
-const OPENAI_ENDPOINT =
-  process.env.AZURE_OPENAI_ENDPOINT ||
-  "https://agustin-master7-3287-resource.services.ai.azure.com/openai/v1";
-// "agente:<name>" / "modelo:<name>" (same format as the CLI); "agent:" / "model:" also work.
-const DEFAULT_TARGET = process.env.CHAT_TARGET || "agente:test-model";
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`Missing required environment variable: ${name}. Copy .env.example to .env and fill in your resource details.`);
+    process.exit(1);
+  }
+  return value;
+}
+
+const PROJECT_ENDPOINT = requiredEnv("AZURE_AI_PROJECT_ENDPOINT");
+const OPENAI_ENDPOINT = requiredEnv("AZURE_OPENAI_ENDPOINT");
+// "agent:<name>" / "model:<name>" (same format as the CLI).
+const DEFAULT_TARGET = process.env.CHAT_TARGET || "agent:test-model";
 // Optional: if set, the browser asks for this password (HTTP Basic auth, any username).
 const APP_PASSWORD = process.env.APP_PASSWORD || "";
 // Chats idle for longer than this are dropped from memory.
@@ -58,7 +63,7 @@ function parseTarget(value) {
     rawKind.trim().toLowerCase()
   ];
   if (!kind || !name) {
-    throw Object.assign(new Error(`Invalid target "${value}". Use "agente:<name>" or "modelo:<name>".`), {
+    throw Object.assign(new Error(`Invalid target "${value}". Use "agent:<name>" or "model:<name>".`), {
       status: 400,
     });
   }
