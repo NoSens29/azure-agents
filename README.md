@@ -1,109 +1,111 @@
-# Agentes de Azure en Docker
+# Azure AI Foundry Agents in Docker
 
-Chat por terminal con tus **agentes** (por ejemplo `test-model`) y tus **modelos desplegados** (por ejemplo `gpt-oss-120b`) de Azure AI Foundry, corriendo dentro de un container de Docker. Una sola imagen sirve para todos: elegís a quién hablarle al arrancar o con un comando dentro del chat.
+Terminal chat with your **agents** (e.g. `test-model`) and your **deployed models** (e.g. `gpt-oss-120b`) in Azure AI Foundry, running inside a Docker container. One image works for all of them: choose who to talk to at startup, or switch with a command inside the chat.
 
-## Agente vs. modelo
+## Agent vs. model
 
-| | Agente | Modelo |
+| | Agent | Model |
 |---|---|---|
-| Qué es | Un agente creado en Foundry, con sus instrucciones y herramientas | Un modelo desplegado "pelado" (gpt-oss-120b, gpt-4o, etc.) |
-| Endpoint | `.../api/projects/<proyecto>` | `.../openai/v1` |
-| Cómo se llama | `responses.create` con una `conversation` | `chat.completions.create` |
-| Memoria | La guarda Azure en la conversación | La guarda el script (lista de mensajes) |
+| What it is | An agent created in Foundry, with its own instructions and tools | A "bare" deployed model (gpt-oss-120b, gpt-4o, etc.) |
+| Endpoint | `.../api/projects/<project>` | `.../openai/v1` |
+| How it's called | `responses.create` with a `conversation` | `chat.completions.create` |
+| Memory | Kept by Azure in the conversation | Kept by the script (message list) |
 
-## Archivos
+## Files
 
-| Archivo | Para qué sirve |
+| File | What it's for |
 |---|---|
-| `agent_chat.py` | El chat. Une los dos códigos que te dio Azure (agente y modelo) en un loop que mantiene la conversación. |
-| `requirements.txt` | Paquetes de Python (`azure-ai-projects`, `azure-identity`, `openai`). |
-| `Dockerfile` | Arma la imagen del container. |
-| `docker-compose.yml` | Atajo opcional para construir y correr con un solo comando. |
-| `.env.example` | Plantilla de las variables. Copiala como `.env`. |
-| `.gitignore` / `.dockerignore` | Evitan que `.env` (tus secretos) termine en git o dentro de la imagen. |
+| `agent_chat.py` | The chat itself. Combines the two code samples Azure gives you (agent and model) into a loop that keeps the conversation going. |
+| `requirements.txt` | Python packages (`azure-ai-projects`, `azure-identity`, `openai`). |
+| `Dockerfile` | Builds the container image. |
+| `docker-compose.yml` | Optional shortcut to build and run with a single command. |
+| `.env.example` | Variable template. Copy it as `.env`. |
+| `.gitignore` / `.dockerignore` | Keep `.env` (your secrets) out of git and out of the image. |
 
-## 1. Crear el service principal (una sola vez)
+## 1. Create the service principal (one-time)
 
-Dentro de Docker no existe tu sesión de `az login`, así que la app necesita su propia identidad. Desde tu Mac:
+Inside Docker there's no `az login` session, so the app needs its own identity. From your machine:
 
 ```bash
 az login
-az ad sp create-for-rbac --name agustin-agent-app
+az ad sp create-for-rbac --name my-agent-app
 ```
 
-Te devuelve `appId`, `password` y `tenant`. Guardalos, el `password` no se vuelve a mostrar.
+It returns `appId`, `password` and `tenant`. Save them — the `password` is shown only once.
 
-## 2. Darle permiso sobre tu recurso de AI
+## 2. Grant it access to your AI resource
 
-En Azure Portal:
+In the Azure Portal:
 
-1. Abrí tu recurso **agustin-master7-3287-resource**.
-2. Entrá en **Access control (IAM)** y después **Add role assignment**.
-3. Elegí el rol **Azure AI User**.
-4. En *Members*, buscá **agustin-agent-app** y guardá.
+1. Open your **AI Foundry resource**.
+2. Go to **Access control (IAM)**, then **Add role assignment**.
+3. Pick the **Azure AI User** role.
+4. Under *Members*, search for **my-agent-app** and save.
 
-El permiso puede tardar unos minutos en aplicarse.
+The permission can take a few minutes to apply.
 
-## 3. Crear el archivo `.env`
+## 3. Create the `.env` file
 
 ```bash
 cp .env.example .env
 ```
 
-Abrí `.env` y completá:
+Open `.env` and fill in:
 
 ```
 AZURE_CLIENT_ID=<appId>
 AZURE_TENANT_ID=<tenant>
 AZURE_CLIENT_SECRET=<password>
+AZURE_AI_PROJECT_ENDPOINT=https://<your-resource-name>.services.ai.azure.com/api/projects/<your-project-name>
+AZURE_OPENAI_ENDPOINT=https://<your-resource-name>.services.ai.azure.com/openai/v1
 ```
 
-Los endpoints ya vienen con tus valores. Con `CHAT_TARGET` elegís con quién arranca el chat (`agente:test-model` o `modelo:gpt-oss-120b`).
+You'll find your resource and project names in the Azure AI Foundry portal, on your project's overview page. `CHAT_TARGET` picks who the chat talks to on startup (`agent:test-model` or `model:gpt-oss-120b`).
 
-## 4. Construir y correr
+## 4. Build and run
 
-Con Docker directo:
+With plain Docker:
 
 ```bash
-docker build -t mi-agente .
-docker run -it --rm --env-file .env mi-agente
+docker build -t my-agent .
+docker run -it --rm --env-file .env my-agent
 ```
 
-`-it` es necesario para que puedas escribir en el chat. Escribí `salir` para terminar.
+`-it` is required so you can type in the chat. Type `exit` to quit.
 
-Elegir agente o modelo al arrancar (pisa el `CHAT_TARGET` del `.env`):
+Choose an agent or model at startup (overrides `CHAT_TARGET` from `.env`):
 
 ```bash
-docker run -it --rm --env-file .env mi-agente --agente test-model
-docker run -it --rm --env-file .env mi-agente --modelo gpt-oss-120b
+docker run -it --rm --env-file .env my-agent --agent test-model
+docker run -it --rm --env-file .env my-agent --model gpt-oss-120b
 ```
 
-Mandar un solo mensaje sin modo interactivo:
+Send a single message without interactive mode:
 
 ```bash
-docker run --rm --env-file .env mi-agente --modelo gpt-oss-120b "What is the capital of France?"
+docker run --rm --env-file .env my-agent --model gpt-oss-120b "What is the capital of France?"
 ```
 
-### Comandos dentro del chat
+### Commands inside the chat
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `/agente <nombre>` | Cambia a un agente de Foundry, con conversación nueva |
-| `/modelo <nombre>` | Cambia a un modelo desplegado, con conversación nueva |
-| `/nuevo` | Empieza una conversación nueva con el mismo destino |
-| `/ayuda` | Muestra los comandos |
-| `salir` | Termina |
+| `/agent <name>` | Switch to a Foundry agent, with a new conversation |
+| `/model <name>` | Switch to a deployed model, with a new conversation |
+| `/new` | Start a new conversation with the same target |
+| `/help` | Show the commands |
+| `exit` / `quit` | Quit |
 
-Para sumar otro agente o modelo no hay que tocar código ni reconstruir la imagen: solo usás su nombre.
+To add another agent or model you don't need to touch code or rebuild the image — just use its name.
 
-O con Docker Compose:
+Or with Docker Compose:
 
 ```bash
-docker compose run --rm --build agente
-docker compose run --rm agente --modelo gpt-oss-120b
+docker compose run --rm --build agent
+docker compose run --rm agent --model gpt-oss-120b
 ```
 
-## Probarlo sin Docker (opcional)
+## Trying it without Docker (optional)
 
 ```bash
 python3 -m venv .venv
@@ -113,16 +115,16 @@ az login
 python agent_chat.py
 ```
 
-Acá `DefaultAzureCredential` usa tu sesión de `az login` y no hace falta el `.env`.
+Here `DefaultAzureCredential` uses your `az login` session, so `.env` isn't needed — but `AZURE_AI_PROJECT_ENDPOINT` and `AZURE_OPENAI_ENDPOINT` must still be set (export them, or use a `.env` loader).
 
-## Errores comunes
+## Common errors
 
-- **401 / 403 / PermissionDenied**: al service principal le falta el rol **Azure AI User** en el recurso, o todavía no se aplicó. Esperá unos minutos.
-- **DefaultAzureCredential failed to retrieve a token**: el `.env` no se cargó o tiene un valor mal copiado. Revisá que usaste `--env-file .env`.
-- **EOFError o el chat termina enseguida**: te faltó `-it` en `docker run`.
-- **Agent not found**: revisá que el nombre del agente sea exactamente el de Foundry.
-- **DeploymentNotFound** con un modelo: el nombre tiene que ser el del *deployment* (lo ves en Foundry, en *Models + endpoints*), que puede ser distinto del nombre del modelo.
+- **401 / 403 / PermissionDenied**: the service principal is missing the **Azure AI User** role on the resource, or it hasn't propagated yet. Wait a few minutes.
+- **DefaultAzureCredential failed to retrieve a token**: `.env` wasn't loaded or has a value that was copied wrong. Check that you used `--env-file .env`.
+- **EOFError or the chat exits immediately**: you're missing `-it` in `docker run`.
+- **Agent not found**: check that the agent name matches exactly the one in Foundry.
+- **DeploymentNotFound** with a model: the name has to be the *deployment* name (shown in Foundry under *Models + endpoints*), which can differ from the model's name.
 
-## Siguiente paso
+## Next step
 
-Si después desplegás este container en Azure (Container Apps o AKS), podés usar una **Managed Identity** en lugar del secreto. `DefaultAzureCredential` la detecta sola, sin cambiar el código.
+If you later deploy this container on Azure (Container Apps or AKS), you can use a **Managed Identity** instead of the secret. `DefaultAzureCredential` picks it up automatically, with no code changes.

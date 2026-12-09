@@ -1,21 +1,21 @@
-"""Chat por terminal con tus agentes y modelos de Azure AI Foundry.
+"""Terminal chat with your Azure AI Foundry agents and models.
 
-Podés hablar con:
-  - un AGENTE de Foundry (por ejemplo "test-model"), vía AIProjectClient.
-  - un MODELO desplegado (por ejemplo "gpt-oss-120b"), vía el endpoint /openai/v1.
+You can talk to:
+  - a Foundry AGENT (e.g. "test-model"), via AIProjectClient.
+  - a deployed MODEL (e.g. "gpt-oss-120b"), via the /openai/v1 endpoint.
 
-Cómo elegir a quién hablarle:
-  python agent_chat.py                         -> usa CHAT_TARGET (por defecto agente:test-model)
-  python agent_chat.py --agente test-model
-  python agent_chat.py --modelo gpt-oss-120b
-  python agent_chat.py --modelo gpt-oss-120b "Hola"   -> un solo mensaje y sale
+How to pick who to talk to:
+  python agent_chat.py                         -> uses CHAT_TARGET (defaults to agent:test-model)
+  python agent_chat.py --agent test-model
+  python agent_chat.py --model gpt-oss-120b
+  python agent_chat.py --model gpt-oss-120b "Hello"   -> sends one message and exits
 
-Dentro del chat podés cambiar en cualquier momento:
-  /agente <nombre>   /modelo <nombre>   /nuevo   /ayuda   salir
+Inside the chat you can switch at any time:
+  /agent <name>   /model <name>   /new   /help   exit
 
-La autenticación la hace DefaultAzureCredential:
-  - En tu Mac: usa tu sesión de `az login`.
-  - En Docker: usa AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_CLIENT_SECRET.
+Authentication is handled by DefaultAzureCredential:
+  - On your machine: uses your `az login` session.
+  - In Docker: uses AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_CLIENT_SECRET.
 """
 
 import argparse
@@ -26,33 +26,38 @@ from azure.ai.projects import AIProjectClient
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from openai import OpenAI
 
-PROJECT_ENDPOINT = os.getenv(
-    "AZURE_AI_PROJECT_ENDPOINT",
-    "https://agustin-master7-3287-resource.services.ai.azure.com/api/projects/agustin-master7-3287",
-)
-OPENAI_ENDPOINT = os.getenv(
-    "AZURE_OPENAI_ENDPOINT",
-    "https://agustin-master7-3287-resource.services.ai.azure.com/openai/v1",
-)
-# Formato "agente:<nombre>" o "modelo:<nombre>"
-DEFAULT_TARGET = os.getenv("CHAT_TARGET", "agente:test-model")
 
-SALIR = {"salir", "exit", "quit"}
-AYUDA = """Comandos:
-  /agente <nombre>   hablar con un agente de Foundry (ej: /agente test-model)
-  /modelo <nombre>   hablar con un modelo desplegado (ej: /modelo gpt-oss-120b)
-  /nuevo             empezar una conversación nueva con el mismo destino
-  /ayuda             mostrar esta ayuda
-  salir              terminar
+def _required_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value:
+        raise SystemExit(
+            f"Missing required environment variable: {name}. "
+            "Copy .env.example to .env and fill in your resource details."
+        )
+    return value
+
+
+PROJECT_ENDPOINT = _required_env("AZURE_AI_PROJECT_ENDPOINT")
+OPENAI_ENDPOINT = _required_env("AZURE_OPENAI_ENDPOINT")
+# Format: "agent:<name>" or "model:<name>"
+DEFAULT_TARGET = os.getenv("CHAT_TARGET", "agent:test-model")
+
+EXIT_WORDS = {"exit", "quit"}
+HELP_TEXT = """Commands:
+  /agent <name>   talk to a Foundry agent (e.g. /agent test-model)
+  /model <name>   talk to a deployed model (e.g. /model gpt-oss-120b)
+  /new            start a new conversation with the same target
+  /help           show this help
+  exit            quit
 """
 
 
 class AgentChat:
-    """Habla con un agente de Foundry. La memoria la guarda Azure (conversation)."""
+    """Talks to a Foundry agent. Azure keeps the memory (conversation)."""
 
     def __init__(self, project_client: AIProjectClient, name: str):
         self.name = name
-        self.label = f"agente '{name}'"
+        self.label = f"agent '{name}'"
         self.client = project_client.get_openai_client(agent_name=name)
         self.reset()
 
@@ -68,11 +73,11 @@ class AgentChat:
 
 
 class ModelChat:
-    """Habla con un modelo desplegado. La memoria la guardamos acá (lista de mensajes)."""
+    """Talks to a deployed model. We keep the memory here (message list)."""
 
     def __init__(self, openai_client: OpenAI, deployment: str):
         self.name = deployment
-        self.label = f"modelo '{deployment}'"
+        self.label = f"model '{deployment}'"
         self.client = openai_client
         self.reset()
 
@@ -93,27 +98,27 @@ class ModelChat:
 def parse_target(value: str) -> tuple[str, str]:
     kind, _, name = value.partition(":")
     kind = kind.strip().lower()
-    if kind not in {"agente", "modelo"} or not name.strip():
-        raise ValueError(f"CHAT_TARGET inválido: '{value}'. Usá 'agente:<nombre>' o 'modelo:<nombre>'.")
+    if kind not in {"agent", "model"} or not name.strip():
+        raise ValueError(f"Invalid CHAT_TARGET: '{value}'. Use 'agent:<name>' or 'model:<name>'.")
     return kind, name.strip()
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Chat con agentes y modelos de Azure AI Foundry")
+    parser = argparse.ArgumentParser(description="Chat with Azure AI Foundry agents and models")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--agente", help="nombre del agente de Foundry")
-    group.add_argument("--modelo", help="nombre del deployment del modelo")
-    parser.add_argument("mensaje", nargs="*", help="si lo pasás, manda un solo mensaje y sale")
+    group.add_argument("--agent", help="name of the Foundry agent")
+    group.add_argument("--model", help="name of the model deployment")
+    parser.add_argument("message", nargs="*", help="if given, sends a single message and exits")
     args = parser.parse_args()
 
-    if args.agente:
-        kind, name = "agente", args.agente
-    elif args.modelo:
-        kind, name = "modelo", args.modelo
+    if args.agent:
+        kind, name = "agent", args.agent
+    elif args.model:
+        kind, name = "model", args.model
     else:
         kind, name = parse_target(DEFAULT_TARGET)
 
-    one_shot = " ".join(args.mensaje).strip()
+    one_shot = " ".join(args.message).strip()
 
     with (
         DefaultAzureCredential() as credential,
@@ -127,51 +132,51 @@ def main() -> int:
         openai_client = OpenAI(base_url=OPENAI_ENDPOINT, api_key=token_provider)
 
         def build(kind: str, name: str):
-            if kind == "agente":
+            if kind == "agent":
                 return AgentChat(project_client, name)
             return ModelChat(openai_client, name)
 
-        print(f"Conectando al {kind} '{name}'...")
+        print(f"Connecting to {kind} '{name}'...")
         chat = build(kind, name)
 
         if one_shot:
             print(f"{chat.name}: {chat.ask(one_shot)}")
             return 0
 
-        print(f"Listo, hablando con el {chat.label}. Escribí /ayuda para ver los comandos.\n")
+        print(f"Ready, talking to the {chat.label}. Type /help to see the commands.\n")
         while True:
             try:
-                text = input("Vos: ").strip()
+                text = input("You: ").strip()
             except (EOFError, KeyboardInterrupt):
                 print()
                 break
             if not text:
                 continue
-            if text.lower() in SALIR:
+            if text.lower() in EXIT_WORDS:
                 break
 
             if text.startswith("/"):
                 cmd, _, arg = text[1:].partition(" ")
                 cmd, arg = cmd.lower(), arg.strip()
                 try:
-                    if cmd in {"agente", "modelo"} and arg:
+                    if cmd in {"agent", "model"} and arg:
                         chat = build(cmd, arg)
-                        print(f"[Ahora hablás con el {chat.label}, conversación nueva]\n")
-                    elif cmd == "nuevo":
+                        print(f"[Now talking to the {chat.label}, new conversation]\n")
+                    elif cmd == "new":
                         chat.reset()
-                        print("[Conversación nueva]\n")
+                        print("[New conversation]\n")
                     else:
-                        print(AYUDA)
+                        print(HELP_TEXT)
                 except Exception as exc:
                     print(f"[Error] {exc}\n")
                 continue
 
             try:
                 print(f"{chat.name}: {chat.ask(text)}\n")
-            except Exception as exc:  # muestra el error sin cortar el chat
+            except Exception as exc:  # show the error without breaking the chat
                 print(f"[Error] {exc}\n")
 
-    print("Chau!")
+    print("Bye!")
     return 0
 
 

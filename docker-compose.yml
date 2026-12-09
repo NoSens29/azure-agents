@@ -1,7 +1,7 @@
 services:
-  agente:
+  agent:
     build: .
-    image: mi-agente
+    image: my-agent
     env_file: .env
-    stdin_open: true   # equivalente a -i
-    tty: true          # equivalente a -t
+    stdin_open: true   # same as -i
+    tty: true          # same as -t
